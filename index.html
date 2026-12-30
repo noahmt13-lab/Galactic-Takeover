@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>GALACTIC TAKEOVER</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Minimal Top HUD (visible during gameplay) -->
+  <header id="hud" class="hud hidden">
+    <div class="hud-left">
+      <div class="brand-mini">GALACTIC TAKEOVER</div>
+      <div id="sectorLabel" class="sector-pill">SECTOR I</div>
+      <div id="timerLabel" class="sector-pill timer-pill">00:00</div>
+    </div>
+
+    <div class="hud-center">
+      <div class="power-bar-wrap" title="Ships & Planets">
+        <span id="playerPlanets" class="planet-badge cyan" title="Your Planets">1P</span>
+        <span id="playerCount" class="stat-num cyan">0</span>
+        <div class="power-bar">
+          <div id="powerFillPlayer" class="power-fill player"></div>
+          <div id="powerFillEnemy" class="power-fill enemy"></div>
+        </div>
+        <span id="enemyCount" class="stat-num crimson">0</span>
+        <span id="enemyPlanets" class="planet-badge crimson" title="Enemy Planets">1P</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button id="btnPause" class="text-btn" title="Pause / Resume (Space)">PAUSE</button>
+      <button id="btnSpeed" class="text-btn" title="Game Speed (Tab)">1&times;</button>
+      <button id="btnAudio" class="icon-btn" title="Toggle Sound (M)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+          <path id="audioWave1" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          <path id="audioWave2" d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+      </button>
+      <button id="btnRestart" class="icon-btn" title="Restart Sector (R)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+      </button>
+      <button id="btnMenu" class="icon-btn" title="Menu (Esc)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="4" y1="7" x2="20" y2="7"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+          <line x1="4" y1="17" x2="20" y2="17"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Bottom Fleet Controls (visible during gameplay) -->
+  <footer id="bottomBar" class="bottom-bar hidden">
+    <div class="bottom-left">
+      <div class="send-ratio" role="group" aria-label="Fleet Dispatch Percentage">
+        <button class="ratio-btn" data-ratio="0.25">25%</button>
+        <button class="ratio-btn active" data-ratio="0.5">50%</button>
+        <button class="ratio-btn" data-ratio="0.75">75%</button>
+        <button class="ratio-btn" data-ratio="1">100%</button>
+      </div>
+      <button id="btnSelectAll" class="text-btn" title="Select All Your Planets (A)">SELECT ALL</button>
+      <button id="btnUpgrade" class="text-btn upgrade-btn hidden" title="Upgrade Selected Planet Tier (U)">UPGRADE</button>
+    </div>
+
+    <div id="selectionStatus" class="selection-status">Click or drag from a cyan planet to attack</div>
+
+    <div class="legend">
+      <span class="legend-item"><i class="dot shipyard"></i>Shipyard</span>
+      <span class="legend-item"><i class="dot shield"></i>Citadel</span>
+      <span class="legend-item"><i class="dot foundry"></i>Foundry</span>
+      <span class="legend-item"><i class="dot relay"></i>Relay</span>
+    </div>
+  </footer>
+
+  <!-- Hover Planet Tooltip -->
+  <div id="tooltip" class="tooltip hidden"></div>
+
+  <!-- Title Overlay -->
+  <section id="titleScreen" class="overlay">
+    <div class="title-card">
+      <div class="eyebrow">ORBITAL REAL-TIME STRATEGY</div>
+      <h1 class="title">GALACTIC <span>//</span> TAKEOVER</h1>
+      <p class="subtitle">
+        Command orbiting fleets across five distinct planet classes.
+        Outproduce, fortify, and capture the sector.
+      </p>
+
+      <div class="selector-row">
+        <span class="selector-label">DIFFICULTY</span>
+        <div class="pill-group" id="difficultyGroup">
+          <button class="pill" data-diff="cadet">Cadet</button>
+          <button class="pill active" data-diff="commander">Commander</button>
+          <button class="pill" data-diff="admiral">Admiral</button>
+        </div>
+      </div>
+
+      <div class="selector-row">
+        <span class="selector-label">SECTOR</span>
+        <div class="pill-group sector-group" id="sectorGroup">
+          <button class="pill active" data-map="0">I</button>
+          <button class="pill" data-map="1">II</button>
+          <button class="pill" data-map="2">III</button>
+          <button class="pill" data-map="3">IV</button>
+          <button class="pill" data-map="4">V</button>
+          <button class="pill" data-map="random">Random</button>
+        </div>
+      </div>
+
+      <div class="class-cards">
+        <div class="class-card">
+          <span class="dot shipyard"></span>
+          <strong>Shipyard</strong>
+          <small>2&times; output &bull; T2 Bombers</small>
+        </div>
+        <div class="class-card">
+          <span class="dot shield"></span>
+          <strong>Citadel</strong>
+          <small>Armor &bull; T2 Cruisers</small>
+        </div>
+        <div class="class-card">
+          <span class="dot foundry"></span>
+          <strong>Foundry</strong>
+          <small>Cruisers &bull; T3 Dreadnought</small>
+        </div>
+        <div class="class-card">
+          <span class="dot relay"></span>
+          <strong>Relay</strong>
+          <small>+65% speed &bull; Interceptors</small>
+        </div>
+      </div>
+
+      <button id="btnPlay" class="primary-btn">LAUNCH OPERATION</button>
+    </div>
+  </section>
+
+  <!-- Victory / Defeat Overlay -->
+  <section id="endScreen" class="overlay hidden">
+    <div class="title-card end-card">
+      <div id="endEyebrow" class="eyebrow">SECTOR SECURED</div>
+      <h2 id="endTitle" class="title end-title">VICTORY</h2>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">TIME</span>
+          <span id="statTime" class="stat-value">00:00</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">FLEETS SENT</span>
+          <span id="statFleets" class="stat-value">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">PLANETS WON</span>
+          <span id="statCaptured" class="stat-value">0</span>
+        </div>
+      </div>
+      <div class="end-actions">
+        <button id="btnNextSector" class="primary-btn">NEXT SECTOR</button>
+        <button id="btnRetry" class="secondary-btn">PLAY AGAIN</button>
+        <button id="btnEndMenu" class="secondary-btn">MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="audio.js"></script>
+  <script src="maps.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
