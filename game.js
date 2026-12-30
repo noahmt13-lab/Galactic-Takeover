@@ -6,6 +6,10 @@
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+  const ART = window.GameArt;
+  const UI_FONT = '"Eurostile Extended", "Eurostile", "Bahnschrift", "Segoe UI", system-ui, sans-serif';
+  const GOLD = "#ffd27a";
+  const ORBIT_FLAT = 0.42; // vertical squash of every orbit ellipse
 
   // UI elements
   const hud = document.getElementById("hud");
@@ -34,6 +38,7 @@
       dim: "rgba(56, 232, 255, 0.16)",
       core: "#e8fbff",
       dark: "#0c3547",
+      wake: "90, 225, 255",
     },
     enemy: {
       name: "Dominion",
@@ -42,6 +47,7 @@
       dim: "rgba(255, 59, 92, 0.16)",
       core: "#ffe8ec",
       dark: "#47111e",
+      wake: "255, 96, 90",
     },
     neutral: {
       name: "Unclaimed",
@@ -50,6 +56,7 @@
       dim: "rgba(143, 163, 191, 0.12)",
       core: "#dce6f2",
       dark: "#1d2736",
+      wake: "170, 188, 212",
     },
   };
 
@@ -112,8 +119,9 @@
       power: 1,
       hp: 1,
       speed: 152,
-      size: 5.0,
-      orbitSize: 4.6,
+      size: 8,
+      orbitSize: 6.4,
+      wake: 1.5,
       dogfightMult: 1.0,
       shieldBreak: false,
       color: null,
@@ -123,8 +131,9 @@
       power: 1.25,
       hp: 1.25,
       speed: 228,
-      size: 5.5,
-      orbitSize: 5.0,
+      size: 9,
+      orbitSize: 7.4,
+      wake: 1.6,
       dogfightMult: 1.55,
       shieldBreak: false,
       color: "#8ce2ff",
@@ -134,8 +143,9 @@
       power: 2.3,
       hp: 1.9,
       speed: 122,
-      size: 6.5,
-      orbitSize: 5.8,
+      size: 10,
+      orbitSize: 8,
+      wake: 2.4,
       dogfightMult: 0.85,
       shieldBreak: true,
       color: "#ffd166",
@@ -145,8 +155,9 @@
       power: 3.5,
       hp: 3.5,
       speed: 108,
-      size: 8.6,
-      orbitSize: 7.4,
+      size: 16,
+      orbitSize: 11.5,
+      wake: 3,
       dogfightMult: 1.15,
       shieldBreak: false,
       color: "#e2baff",
@@ -156,8 +167,9 @@
       power: 8.0,
       hp: 8.0,
       speed: 82,
-      size: 12.6,
-      orbitSize: 10.2,
+      size: 25,
+      orbitSize: 17,
+      wake: 4.5,
       dogfightMult: 1.35,
       shieldBreak: true,
       turret: true,
@@ -304,17 +316,19 @@
 
   function initStars() {
     stars = [];
-    for (let i = 0; i < 190; i++) {
-      const layer = Math.random();
+    for (let i = 0; i < 420; i++) {
+      const bright = i < 16;
+      const mag = Math.pow(Math.random(), 3);
       stars.push({
         x: Math.random(),
         y: Math.random(),
-        size: 0.6 + layer * 1.6,
-        alpha: 0.2 + layer * 0.65,
+        bright,
+        size: bright ? 1.7 + Math.random() * 0.7 : 0.7 + mag * 0.9,
+        alpha: bright ? 0.9 : 0.18 + mag * 0.6,
         twinkle: Math.random() * Math.PI * 2,
         speed: 0.6 + Math.random() * 1.8,
-        depth: 0.3 + layer * 0.9,
-        tint: Math.random() > 0.85 ? "#9eeeff" : Math.random() > 0.9 ? "#ffc4d0" : "#e6f0ff",
+        depth: bright ? 1.2 : 0.3 + mag * 0.9,
+        tint: Math.random() > 0.85 ? "#9edcff" : Math.random() > 0.9 ? "#ffd9b8" : "#e6f0ff",
       });
     }
   }
@@ -372,11 +386,10 @@
       relayRange: cfg.relayRadius,
       hitFlash: 0,
       capturePulse: 0,
-      orbitTilt: (Math.random() - 0.5) * 0.45,
       ringAngle: Math.random() * Math.PI * 2,
       shipyardTilt: (Math.random() - 0.5) * 0.32,
       phase: Math.random() * Math.PI * 2,
-      texture: buildPlanetTexture(def.type, idx * 97 + Math.round(def.r * 13)),
+      texture: ART.planetTexture(def.type, idx * 97 + Math.round(def.r * 13)),
       orbiters: [],
     };
     applyPlanetStats(p);
@@ -388,7 +401,7 @@
 
   function syncOrbiters(p) {
     const desired = {
-      fighter: Math.min(22, Math.ceil(Math.max(0, p.ships) / 2.5)),
+      fighter: Math.min(12, Math.ceil(Math.max(0, p.ships) / 4)),
       interceptor: Math.min(5, p.specials.interceptor),
       bomber: Math.min(4, p.specials.bomber),
       cruiser: Math.min(4, p.specials.cruiser),
@@ -416,7 +429,6 @@
             (cls === "dreadnought" ? 0.36 : isHeavy ? 0.56 : isFast ? 1.55 : 0.95 + Math.random() * 0.4) *
             (Math.random() > 0.5 ? 1 : -1),
           dist: 1.32 + Math.random() * 0.46 + (cls === "dreadnought" ? 0.28 : isHeavy ? 0.14 : 0),
-          tilt: (Math.random() - 0.5) * 0.65,
           shipClass: cls,
           trail: [],
         });
@@ -945,7 +957,7 @@
         o.angle += o.speed * simDt;
         const rad = p.r * o.dist;
         const ox = p.x + Math.cos(o.angle) * rad;
-        const oy = p.y + Math.sin(o.angle) * rad * (0.62 + Math.abs(o.tilt) * 0.25);
+        const oy = p.y + Math.sin(o.angle) * rad * ORBIT_FLAT;
         o.trail.push({ x: ox, y: oy });
         const maxTrail = o.shipClass === "dreadnought" ? 11 : o.shipClass === "cruiser" ? 9 : 6;
         if (o.trail.length > maxTrail) o.trail.shift();
@@ -1092,18 +1104,14 @@
           (selSpecials > 0 ? ` (+${selSpecials} elite)` : "");
 
         const refP = upgradeable || anyUnderMax;
-        if (refP) {
-          const nextRoman = TIER_CONFIG[refP.tier + 1].roman;
-          const cost = TIER_CONFIG[refP.tier].upgradeCost;
-          btnUpgrade.textContent = `UPGRADE T${nextRoman} (${cost})`;
-          btnUpgrade.disabled = !upgradeable;
-          btnUpgrade.classList.remove("hidden");
-        } else {
-          btnUpgrade.classList.add("hidden");
-        }
+        btnUpgrade.disabled = !upgradeable;
+        btnUpgrade.textContent = refP
+          ? `TIER ${TIER_CONFIG[refP.tier + 1].roman} • ${TIER_CONFIG[refP.tier].upgradeCost}`
+          : "MAX TIER";
       } else {
         selectionStatusEl.textContent = "Click or drag from a cyan planet to attack";
-        btnUpgrade.classList.add("hidden");
+        btnUpgrade.disabled = true;
+        btnUpgrade.textContent = "UPGRADE";
       }
 
       const total = Math.max(1, pPower + ePower);
@@ -1120,308 +1128,51 @@
 
   // Rendering helpers
   function drawBackground() {
-    const grad = ctx.createRadialGradient(
-      width * 0.5 + cam.ox * 0.5,
-      height * 0.45 + cam.oy * 0.5,
-      60,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.78
-    );
-    grad.addColorStop(0, "#0b1428");
-    grad.addColorStop(0.55, "#060b16");
-    grad.addColorStop(1, "#03050c");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
+    // Nebula backdrop, overscanned so the parallax never exposes an edge
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(ART.nebula(), -24 + cam.ox * 0.8, -24 + cam.oy * 0.8, width + 48, height + 48);
 
-    // Subtle colored nebula wisps
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const g1 = ctx.createRadialGradient(
-      width * 0.18 + cam.ox * 0.4,
-      height * 0.25 + cam.oy * 0.4,
-      10,
-      width * 0.18,
-      height * 0.25,
-      width * 0.36
-    );
-    g1.addColorStop(0, "rgba(20, 120, 175, 0.10)");
-    g1.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g1;
-    ctx.fillRect(0, 0, width, height);
-
-    const g2 = ctx.createRadialGradient(
-      width * 0.82 + cam.ox * 0.4,
-      height * 0.72 + cam.oy * 0.4,
-      10,
-      width * 0.82,
-      height * 0.72,
-      width * 0.36
-    );
-    g2.addColorStop(0, "rgba(170, 32, 72, 0.08)");
-    g2.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g2;
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-
-    // Subtle tactical grid plane
-    ctx.save();
-    ctx.strokeStyle = "rgba(95, 145, 200, 0.045)";
-    ctx.lineWidth = 1;
-    const step = 64;
-    const gx = ((cam.ox * 0.6) % step + step) % step;
-    const gy = ((cam.oy * 0.6) % step + step) % step;
-    ctx.beginPath();
-    for (let x = gx; x < width; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = gy; y < height; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // Parallax starfield
+    // Parallax starfield: mostly pinpoints, a few bright stars with a soft cross flare
     for (const s of stars) {
       const sx = ((s.x * width + cam.ox * s.depth * 1.4) % width + width) % width;
       const sy = ((s.y * height + cam.oy * s.depth * 1.4) % height + height) % height;
-      const tw = 0.7 + Math.sin(gameTime * s.speed + s.twinkle) * 0.3;
+      const tw = s.bright ? 0.75 + Math.sin(gameTime * s.speed + s.twinkle) * 0.25 : 1;
       ctx.globalAlpha = s.alpha * tw;
       ctx.fillStyle = s.tint;
-      ctx.beginPath();
-      ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(sx - s.size * 0.5, sy - s.size * 0.5, s.size, s.size);
+      if (s.bright) {
+        const f = s.size * 3.2 * tw;
+        ctx.globalAlpha = s.alpha * tw * 0.35;
+        ctx.fillRect(sx - f, sy - 0.35, f * 2, 0.7);
+        ctx.fillRect(sx - 0.35, sy - f, 0.7, f * 2);
+      }
     }
     ctx.globalAlpha = 1;
   }
 
-  function drawShip(x, y, angle, size, color, shipClass, boosted, owner) {
+  function drawShip(x, y, angle, size, shipClass, boosted, owner) {
+    const sp = ART.shipSprite(shipClass, owner, size, boosted, dpr);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-
-    const engineColor = boosted
-      ? "#9ce5ff"
-      : owner === "enemy"
-        ? "#ff9b54"
-        : owner === "player"
-          ? "#7cf6ff"
-          : "#c7d8ee";
-
-    if (shipClass === "dreadnought") {
-      // Dreadnought Capital Flagship: massive twin-prow wedge, glowing spine & 4 engines
-      ctx.fillStyle = engineColor;
-      ctx.globalAlpha = 0.9;
-      for (const ey of [-0.46, -0.18, 0.18, 0.46]) {
-        ctx.beginPath();
-        ctx.ellipse(-size * 1.05, size * ey, size * 0.34, size * 0.11, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(size * 1.62, -size * 0.14);
-      ctx.lineTo(size * 1.25, -size * 0.08);
-      ctx.lineTo(size * 1.25, size * 0.08);
-      ctx.lineTo(size * 1.62, size * 0.14);
-      ctx.lineTo(size * 0.35, size * 0.56);
-      ctx.lineTo(-size * 0.25, size * 0.88);
-      ctx.lineTo(-size * 0.96, size * 0.72);
-      ctx.lineTo(-size * 0.82, size * 0.28);
-      ctx.lineTo(-size * 1.02, 0);
-      ctx.lineTo(-size * 0.82, -size * 0.28);
-      ctx.lineTo(-size * 0.96, -size * 0.72);
-      ctx.lineTo(-size * 0.25, -size * 0.88);
-      ctx.lineTo(size * 0.35, -size * 0.56);
-      ctx.closePath();
-      ctx.fill();
-
-      // Glowing dorsal spine & command bridge
-      ctx.strokeStyle = FACTION[owner].primary;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(size * 1.2, 0);
-      ctx.lineTo(-size * 0.65, 0);
-      ctx.stroke();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(-size * 0.46, -size * 0.22, size * 0.38, size * 0.44);
-    } else if (shipClass === "cruiser") {
-      // Heavy Cruiser: armored wedge warship with side fins, bridge & triple thrusters
-      ctx.fillStyle = engineColor;
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.ellipse(-size * 0.98, 0, size * 0.36, size * 0.16, 0, 0, Math.PI * 2);
-      ctx.ellipse(-size * 0.92, -size * 0.38, size * 0.28, size * 0.12, 0, 0, Math.PI * 2);
-      ctx.ellipse(-size * 0.92, size * 0.38, size * 0.28, size * 0.12, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(size * 1.48, 0);
-      ctx.lineTo(size * 0.25, -size * 0.48);
-      ctx.lineTo(-size * 0.22, -size * 0.86);
-      ctx.lineTo(-size * 0.88, -size * 0.68);
-      ctx.lineTo(-size * 0.72, -size * 0.26);
-      ctx.lineTo(-size * 0.95, 0);
-      ctx.lineTo(-size * 0.72, size * 0.26);
-      ctx.lineTo(-size * 0.88, size * 0.68);
-      ctx.lineTo(-size * 0.22, size * 0.86);
-      ctx.lineTo(size * 0.25, size * 0.48);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = "#ffffff";
-      ctx.globalAlpha = 0.65;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(size * 1.15, 0);
-      ctx.lineTo(-size * 0.55, 0);
-      ctx.stroke();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.globalAlpha = 0.9;
-      ctx.fillRect(-size * 0.32, -size * 0.16, size * 0.34, size * 0.32);
-    } else if (shipClass === "bomber") {
-      // Heavy Bomber: twin-hull ordnance pods & amber core
-      ctx.fillStyle = "#ffb838";
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.ellipse(-size * 0.88, -size * 0.34, size * 0.3, size * 0.14, 0, 0, Math.PI * 2);
-      ctx.ellipse(-size * 0.88, size * 0.34, size * 0.3, size * 0.14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      ctx.fillStyle = color;
-      // Twin pods
-      ctx.beginPath();
-      ctx.ellipse(size * 0.08, -size * 0.34, size * 0.85, size * 0.26, 0, 0, Math.PI * 2);
-      ctx.ellipse(size * 0.08, size * 0.34, size * 0.85, size * 0.26, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Center bridge bar & stub wings
-      ctx.fillRect(-size * 0.35, -size * 0.88, size * 0.55, size * 1.76);
-      // Ordnance glow
-      ctx.fillStyle = "#ffd166";
-      ctx.beginPath();
-      ctx.arc(size * 0.48, 0, size * 0.22, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (shipClass === "interceptor") {
-      // Fast Interceptor: sleek needle-nose twin-prong speed dart
-      ctx.fillStyle = "#ffffff";
-      ctx.globalAlpha = 0.9;
-      ctx.beginPath();
-      ctx.ellipse(-size * 0.85, 0, size * 0.42, size * 0.14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(size * 1.55, -size * 0.16);
-      ctx.lineTo(size * 0.55, -size * 0.12);
-      ctx.lineTo(size * 0.55, size * 0.12);
-      ctx.lineTo(size * 1.55, size * 0.16);
-      ctx.lineTo(-size * 0.72, size * 0.74);
-      ctx.lineTo(-size * 0.42, 0);
-      ctx.lineTo(-size * 0.72, -size * 0.74);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.ellipse(size * 0.15, 0, size * 0.28, size * 0.11, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (owner === "enemy") {
-      // Dominion Fighter: TIE-interceptor-inspired twin dagger wings + central pod
-      ctx.fillStyle = engineColor;
-      ctx.globalAlpha = 0.8;
-      ctx.beginPath();
-      ctx.ellipse(-size * 0.65, 0, size * 0.3, size * 0.14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(1.2, size * 0.24);
-      ctx.beginPath();
-      ctx.moveTo(0, -size * 0.85);
-      ctx.lineTo(0, size * 0.85);
-      ctx.stroke();
-
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(size * 1.15, -size * 0.68);
-      ctx.lineTo(-size * 0.85, -size * 0.98);
-      ctx.lineTo(-size * 0.52, -size * 0.62);
-      ctx.lineTo(size * 0.55, -size * 0.48);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(size * 1.15, size * 0.68);
-      ctx.lineTo(-size * 0.85, size * 0.98);
-      ctx.lineTo(-size * 0.52, size * 0.62);
-      ctx.lineTo(size * 0.55, size * 0.48);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(0, 0, size * 0.42, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#ffe8ec";
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.arc(size * 0.12, 0, size * 0.18, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Vanguard Starfighter: X-wing-inspired twin-wing fighter
-      ctx.fillStyle = engineColor;
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.ellipse(-size * 0.92, -size * 0.28, size * 0.32, size * 0.12, 0, 0, Math.PI * 2);
-      ctx.ellipse(-size * 0.92, size * 0.28, size * 0.32, size * 0.12, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(size * 1.38, 0);
-      ctx.lineTo(size * 0.2, -size * 0.24);
-      ctx.lineTo(-size * 0.18, -size * 1.02);
-      ctx.lineTo(-size * 0.68, -size * 0.96);
-      ctx.lineTo(-size * 0.48, -size * 0.26);
-      ctx.lineTo(-size * 0.86, -size * 0.22);
-      ctx.lineTo(-size * 0.72, 0);
-      ctx.lineTo(-size * 0.86, size * 0.22);
-      ctx.lineTo(-size * 0.48, size * 0.26);
-      ctx.lineTo(-size * 0.68, size * 0.96);
-      ctx.lineTo(-size * 0.18, size * 1.02);
-      ctx.lineTo(size * 0.2, size * 0.24);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = "#ffffff";
-      ctx.globalAlpha = 0.7;
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(-size * 0.18, -size * 0.98);
-      ctx.lineTo(size * 0.42, -size * 0.98);
-      ctx.moveTo(-size * 0.18, size * 0.98);
-      ctx.lineTo(size * 0.42, size * 0.98);
-      ctx.stroke();
-
-      ctx.fillStyle = "#081426";
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.ellipse(size * 0.24, 0, size * 0.3, size * 0.12, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
+    ctx.drawImage(sp.canvas, -sp.half, -sp.half, sp.half * 2, sp.half * 2);
     ctx.restore();
+  }
+
+  // Engine wake that fades out towards the tail
+  function drawTrail(trail, rgb, lineWidth, alpha) {
+    if (trail.length < 2) return;
+    const a = trail[0];
+    const b = trail[trail.length - 1];
+    const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+    grad.addColorStop(0, `rgba(${rgb}, 0)`);
+    grad.addColorStop(1, `rgba(${rgb}, ${alpha})`);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i].x, trail[i].y);
+    ctx.stroke();
   }
 
   function drawRelayAuras() {
@@ -1449,252 +1200,6 @@
       ctx.stroke();
     }
     ctx.restore();
-  }
-
-  function drawHexagon(x, y, r, rot) {
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = rot + (i * Math.PI) / 3;
-      const px = x + Math.cos(a) * r;
-      const py = y + Math.sin(a) * r;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-  }
-
-  // Seeded pseudo-random helper for deterministic planet textures
-  function makeRng(seed) {
-    let s = (seed >>> 0) || 1;
-    return () => {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-  }
-
-  // Generates a realistic offscreen planet sphere texture per biome
-  function buildPlanetTexture(type, seed) {
-    const size = 180;
-    const c = document.createElement("canvas");
-    c.width = size;
-    c.height = size;
-    const g = c.getContext("2d");
-    const cx = size / 2;
-    const cy = size / 2;
-    const r = size * 0.47;
-    const rand = makeRng(seed + type.length * 31);
-
-    g.save();
-    g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.clip();
-
-    if (type === "core") {
-      // Coruscant-inspired ecumenopolis: dark metallic twilight globe + golden city grids + blue sunlit limb
-      const base = g.createRadialGradient(cx + r * 0.45, cy - r * 0.35, r * 0.1, cx, cy, r * 1.15);
-      base.addColorStop(0, "#8eb4dc");
-      base.addColorStop(0.28, "#3a4c6e");
-      base.addColorStop(0.62, "#191522");
-      base.addColorStop(1, "#09070d");
-      g.fillStyle = base;
-      g.fillRect(0, 0, size, size);
-
-      // Urban transit arteries & circular mega-blocks
-      g.strokeStyle = "rgba(255, 165, 62, 0.34)";
-      g.lineWidth = 0.8;
-      for (let i = 0; i < 16; i++) {
-        const y0 = cy + (rand() - 0.5) * r * 1.85;
-        g.beginPath();
-        g.moveTo(cx - r, y0 + (rand() - 0.5) * 18);
-        g.quadraticCurveTo(cx, y0 + (rand() - 0.5) * 24, cx + r, y0 + (rand() - 0.5) * 18);
-        g.stroke();
-      }
-      for (let i = 0; i < 7; i++) {
-        const hx = cx + (rand() - 0.55) * r * 1.25;
-        const hy = cy + (rand() - 0.45) * r * 1.25;
-        const hr = 6 + rand() * 14;
-        g.strokeStyle = "rgba(255, 178, 72, 0.42)";
-        g.beginPath();
-        g.arc(hx, hy, hr, 0, Math.PI * 2);
-        g.stroke();
-      }
-
-      // Hundreds of glowing city-light speckles (concentrated on the twilight/night hemisphere)
-      for (let i = 0; i < 520; i++) {
-        const a = rand() * Math.PI * 2;
-        const d = Math.sqrt(rand()) * r * 0.98;
-        const px = cx + Math.cos(a) * d;
-        const py = cy + Math.sin(a) * d;
-        const lit = (px - cx) / r * 0.65 - (py - cy) / r * 0.45;
-        if (lit > 0.42 && rand() > 0.25) continue;
-        g.fillStyle = rand() > 0.22 ? "#ffae42" : "#ffe6a3";
-        g.globalAlpha = 0.35 + rand() * 0.65;
-        const sz = rand() > 0.88 ? 1.55 : 0.85;
-        g.fillRect(px, py, sz, sz);
-      }
-      g.globalAlpha = 1;
-
-      // Wispy blue-white day-side clouds
-      for (let i = 0; i < 14; i++) {
-        const px = cx + r * (0.18 + rand() * 0.72);
-        const py = cy + (rand() - 0.55) * r * 1.4;
-        const cg = g.createRadialGradient(px, py, 2, px, py, 14 + rand() * 22);
-        cg.addColorStop(0, "rgba(215, 238, 255, 0.42)");
-        cg.addColorStop(1, "rgba(215, 238, 255, 0)");
-        g.fillStyle = cg;
-        g.beginPath();
-        g.arc(px, py, 34, 0, Math.PI * 2);
-        g.fill();
-      }
-    } else if (type === "shipyard") {
-      // Kuat-inspired lush terrestrial planet: deep teal oceans, emerald continents, bright swirling clouds
-      const ocean = g.createRadialGradient(cx + r * 0.35, cy - r * 0.28, r * 0.1, cx, cy, r * 1.1);
-      ocean.addColorStop(0, "#7df0db");
-      ocean.addColorStop(0.45, "#197e7c");
-      ocean.addColorStop(1, "#092b36");
-      g.fillStyle = ocean;
-      g.fillRect(0, 0, size, size);
-
-      // Emerald & forest-green continents
-      for (let i = 0; i < 24; i++) {
-        const px = cx + (rand() - 0.48) * r * 1.65;
-        const py = cy + (rand() - 0.5) * r * 1.65;
-        const rad = 14 + rand() * 28;
-        const lg = g.createRadialGradient(px, py, rad * 0.1, px, py, rad);
-        lg.addColorStop(0, rand() > 0.4 ? "rgba(44, 178, 96, 0.85)" : "rgba(26, 134, 78, 0.88)");
-        lg.addColorStop(0.65, "rgba(22, 112, 68, 0.45)");
-        lg.addColorStop(1, "rgba(22, 112, 68, 0)");
-        g.fillStyle = lg;
-        g.beginPath();
-        g.arc(px, py, rad, 0, Math.PI * 2);
-        g.fill();
-      }
-
-      // Bright swirling white cloud layer
-      for (let i = 0; i < 28; i++) {
-        const px = cx + (rand() - 0.42) * r * 1.75;
-        const py = cy + (rand() - 0.5) * r * 1.75;
-        const rx = 12 + rand() * 26;
-        const ry = 5 + rand() * 11;
-        g.save();
-        g.translate(px, py);
-        g.rotate((rand() - 0.5) * 0.8);
-        const cg = g.createRadialGradient(0, 0, 1, 0, 0, rx);
-        cg.addColorStop(0, "rgba(245, 255, 252, 0.72)");
-        cg.addColorStop(0.6, "rgba(225, 248, 244, 0.28)");
-        cg.addColorStop(1, "rgba(225, 248, 244, 0)");
-        g.fillStyle = cg;
-        g.scale(1, ry / rx);
-        g.beginPath();
-        g.arc(0, 0, rx, 0, Math.PI * 2);
-        g.fill();
-        g.restore();
-      }
-    } else if (type === "shield") {
-      // Glacial fortress world: frosted silver-ice plains & sapphire crevasses
-      const ice = g.createRadialGradient(cx + r * 0.35, cy - r * 0.3, r * 0.1, cx, cy, r * 1.1);
-      ice.addColorStop(0, "#eefcff");
-      ice.addColorStop(0.5, "#6aa8c7");
-      ice.addColorStop(1, "#18334d");
-      g.fillStyle = ice;
-      g.fillRect(0, 0, size, size);
-
-      for (let i = 0; i < 22; i++) {
-        const px = cx + (rand() - 0.5) * r * 1.7;
-        const py = cy + (rand() - 0.5) * r * 1.7;
-        const rad = 10 + rand() * 22;
-        const fg = g.createRadialGradient(px, py, 2, px, py, rad);
-        fg.addColorStop(0, rand() > 0.5 ? "rgba(235, 250, 255, 0.65)" : "rgba(38, 92, 132, 0.5)");
-        fg.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = fg;
-        g.beginPath();
-        g.arc(px, py, rad, 0, Math.PI * 2);
-        g.fill();
-      }
-    } else if (type === "foundry") {
-      // Volcanic industrial world (Mustafar vibe): dark basalt crust + glowing molten magma veins
-      const rock = g.createRadialGradient(cx + r * 0.35, cy - r * 0.3, r * 0.1, cx, cy, r * 1.15);
-      rock.addColorStop(0, "#5e4a52");
-      rock.addColorStop(0.5, "#2a1c24");
-      rock.addColorStop(1, "#110a10");
-      g.fillStyle = rock;
-      g.fillRect(0, 0, size, size);
-
-      // Magma rivers
-      for (let i = 0; i < 18; i++) {
-        g.strokeStyle = rand() > 0.35 ? "rgba(255, 118, 36, 0.78)" : "rgba(255, 206, 92, 0.7)";
-        g.lineWidth = 0.9 + rand() * 1.6;
-        g.beginPath();
-        let x0 = cx + (rand() - 0.5) * r * 1.6;
-        let y0 = cy + (rand() - 0.5) * r * 1.6;
-        g.moveTo(x0, y0);
-        for (let s = 0; s < 4; s++) {
-          x0 += (rand() - 0.5) * 32;
-          y0 += (rand() - 0.5) * 32;
-          g.lineTo(x0, y0);
-        }
-        g.stroke();
-      }
-      // Ash clouds
-      for (let i = 0; i < 14; i++) {
-        const px = cx + (rand() - 0.5) * r * 1.5;
-        const py = cy + (rand() - 0.5) * r * 1.5;
-        const ag = g.createRadialGradient(px, py, 2, px, py, 22);
-        ag.addColorStop(0, "rgba(18, 12, 18, 0.55)");
-        ag.addColorStop(1, "rgba(18, 12, 18, 0)");
-        g.fillStyle = ag;
-        g.beginPath();
-        g.arc(px, py, 22, 0, Math.PI * 2);
-        g.fill();
-      }
-    } else {
-      // Relay oceanic/gas world: luminous sapphire atmospheric bands & storm swirls
-      const gas = g.createRadialGradient(cx + r * 0.35, cy - r * 0.3, r * 0.1, cx, cy, r * 1.15);
-      gas.addColorStop(0, "#a8e6ff");
-      gas.addColorStop(0.45, "#2368a8");
-      gas.addColorStop(1, "#0a1d3a");
-      g.fillStyle = gas;
-      g.fillRect(0, 0, size, size);
-
-      for (let y = -r; y < r; y += 9) {
-        g.fillStyle = rand() > 0.5 ? "rgba(165, 232, 255, 0.18)" : "rgba(12, 42, 88, 0.28)";
-        g.fillRect(cx - r, cy + y, r * 2, 4 + rand() * 5);
-      }
-    }
-
-    // Realistic directional sunlight terminator shadow (lit from top-right)
-    const shadow = g.createRadialGradient(
-      cx + r * 0.44,
-      cy - r * 0.34,
-      r * 0.28,
-      cx + r * 0.18,
-      cy - r * 0.12,
-      r * 1.18
-    );
-    shadow.addColorStop(0, "rgba(255, 255, 255, 0.12)");
-    shadow.addColorStop(0.55, "rgba(0, 0, 0, 0)");
-    shadow.addColorStop(0.84, "rgba(2, 5, 14, 0.62)");
-    shadow.addColorStop(1, "rgba(1, 3, 9, 0.94)");
-    g.fillStyle = shadow;
-    g.fillRect(0, 0, size, size);
-
-    // Bright atmospheric Fresnel limb on sunlit edge
-    const limb = g.createRadialGradient(cx - r * 0.08, cy + r * 0.06, r * 0.78, cx, cy, r);
-    limb.addColorStop(0, "rgba(255, 255, 255, 0)");
-    limb.addColorStop(
-      0.88,
-      type === "shipyard"
-        ? "rgba(135, 255, 224, 0.24)"
-        : type === "foundry"
-          ? "rgba(255, 165, 105, 0.22)"
-          : "rgba(160, 222, 255, 0.28)"
-    );
-    limb.addColorStop(1, "rgba(230, 250, 255, 0.52)");
-    g.fillStyle = limb;
-    g.fillRect(0, 0, size, size);
-
-    g.restore();
-    return c;
   }
 
   // Draws a 3D segmented metallic Kuat-style orbital shipyard ring (back pass or front pass)
@@ -1776,103 +1281,79 @@
     ctx.restore();
   }
 
+  // Ships and platforms circle on a flattened ellipse: the far half is drawn behind the globe
+  function drawOrbiters(p, isFront) {
+    for (const o of p.orbiters) {
+      if (Math.sin(o.angle) >= 0 !== isFront) continue;
+      const last = o.trail[o.trail.length - 1];
+      const prev = o.trail[Math.max(0, o.trail.length - 2)];
+      if (!last || !prev) continue;
+      const sc = SHIP_CLASSES[o.shipClass] || SHIP_CLASSES.fighter;
+      drawTrail(o.trail, FACTION[p.owner].wake, sc.wake * 0.7, 0.4);
+      drawShip(last.x, last.y, Math.atan2(last.y - prev.y, last.x - prev.x), sc.orbitSize, o.shipClass, false, p.owner);
+    }
+  }
+
+  function drawStations(p, r, isFront) {
+    const kind = p.type === "foundry" ? "forge" : p.type === "relay" ? "relay" : "base";
+    const count = p.tier - 1 + (kind === "base" ? 0 : 1);
+    for (let i = 0; i < count; i++) {
+      const a = p.phase + p.ringAngle * 0.3 * (p.type === "foundry" ? -1 : 1) + (i / count) * Math.PI * 2;
+      if (Math.sin(a) >= 0 !== isFront) continue;
+      const sp = ART.stationSprite(kind, p.owner, 7.5, dpr);
+      const sx = p.x + Math.cos(a) * r * 1.34;
+      const sy = p.y + Math.sin(a) * r * 1.34 * ORBIT_FLAT;
+      ctx.drawImage(sp.canvas, sx - sp.half, sy - sp.half, sp.half * 2, sp.half * 2);
+    }
+  }
+
   function drawPlanet(p) {
     const f = FACTION[p.owner];
-    const cfg = PLANET_TYPES[p.type];
+    const owned = p.owner !== "neutral";
     const isSel = selectedIds.has(p.id);
     const isHover = hoveredPlanet && hoveredPlanet.id === p.id;
     const x = p.x;
     const y = p.y;
     const r = p.r * (1 + p.capturePulse * 0.08);
 
-    // Outer ambient faction glow
+    // Faction glow behind the globe
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    const glowGrad = ctx.createRadialGradient(x, y, r * 0.55, x, y, r * 2.15);
-    glowGrad.addColorStop(0, f.dim);
-    glowGrad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = glowGrad;
+    const glow = ctx.createRadialGradient(x, y, r * 0.9, x, y, r * 1.9);
+    glow.addColorStop(0, owned ? f.glow : f.dim);
+    glow.addColorStop(0.35, f.dim);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = owned ? 0.75 : 0.4;
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(x, y, r * 2.15, 0, Math.PI * 2);
+    ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Back half of 3D Kuat shipyard ring (behind planet)
-    if (p.type === "shipyard") {
-      drawShipyardRing(p, false);
-    }
-
-    // Tilted orbital track
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(p.orbitTilt);
-    ctx.strokeStyle = f.primary;
-    ctx.globalAlpha = 0.18;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 6]);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 1.48, r * 0.94, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // Planet class tactical rings (for non-shipyard classes; shipyard has its 3D metallic ring!)
-    if (p.type === "foundry") {
+    // Flat orbital track in the owner's colour
+    const orbit = (isFront) => {
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(p.ringAngle);
-      ctx.strokeStyle = cfg.accent;
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = 0.8;
-      for (let i = 0; i < 3; i++) {
-        const a = (i * Math.PI * 2) / 3;
-        ctx.beginPath();
-        ctx.arc(0, 0, r + 10, a - 0.38, a + 0.38);
-        ctx.stroke();
-      }
-      ctx.restore();
-    } else if (p.type === "shield") {
-      ctx.save();
-      const shieldAlpha = p.owner === "neutral" ? 0.35 : 0.22 + (p.shieldHp / Math.max(1, p.shieldMax)) * 0.65;
-      ctx.strokeStyle = cfg.accent;
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = shieldAlpha;
-      drawHexagon(x, y, r + 10, p.ringAngle * 0.4);
-      ctx.stroke();
-      ctx.restore();
-    } else if (p.type === "relay") {
-      ctx.save();
-      ctx.strokeStyle = cfg.accent;
-      ctx.lineWidth = 1.6;
-      ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = isSel ? GOLD : f.primary;
+      ctx.globalAlpha = isSel ? 0.9 : owned ? 0.5 : 0.26;
+      ctx.lineWidth = isSel ? 1.6 : 1;
       ctx.beginPath();
-      ctx.arc(x, y, r + 8, 0, Math.PI * 2);
+      ctx.ellipse(x, y, r * 1.62, r * 1.62 * ORBIT_FLAT, 0, isFront ? 0 : Math.PI, isFront ? Math.PI : Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-    }
+    };
 
-    // Selection / hover crisp outer ring
-    if (isSel || isHover) {
-      ctx.save();
-      ctx.strokeStyle = isSel ? "#ffe08a" : f.primary;
-      ctx.lineWidth = isSel ? 2.4 : 1.6;
-      ctx.globalAlpha = isSel ? 0.95 : 0.6;
-      ctx.beginPath();
-      ctx.arc(x, y, r + 15 + (isSel ? Math.sin(gameTime * 7) * 1.5 : 0), 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
+    orbit(false);
+    if (p.type === "shipyard") drawShipyardRing(p, false);
+    drawStations(p, r, false);
+    drawOrbiters(p, false);
 
-    // Realistic textured planet sphere
-    const drawDiam = (r / 0.47) * 1.0;
-    if (p.texture) {
-      ctx.drawImage(p.texture, x - drawDiam * 0.5, y - drawDiam * 0.5, drawDiam, drawDiam);
-    }
+    // Sphere-mapped globe; the texture margin carries the atmosphere halo
+    const diam = r / ART.PLANET_RATIO;
+    ctx.drawImage(p.texture, x - diam * 0.5, y - diam * 0.5, diam, diam);
 
-    // Hit flash overlay
     if (p.hitFlash > 0.05) {
       ctx.save();
-      ctx.globalAlpha = p.hitFlash * 0.55;
+      ctx.globalAlpha = p.hitFlash * 0.5;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -1880,116 +1361,133 @@
       ctx.restore();
     }
 
-    // Clear faction ownership rim (so ownership is always unmistakable at a glance)
-    ctx.save();
-    ctx.lineWidth = p.owner === "neutral" ? 1.4 : 2.5;
-    ctx.strokeStyle = p.hitFlash > 0.1 ? "#ffffff" : f.primary;
-    ctx.globalAlpha = p.owner === "neutral" ? 0.55 : 0.95;
-    ctx.beginPath();
-    ctx.arc(x, y, r + 1, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Front half of 3D Kuat shipyard ring (wraps cleanly IN FRONT of the planet!)
-    if (p.type === "shipyard") {
-      drawShipyardRing(p, true);
+    // Ownership rim, set just off the surface so the limb lighting stays visible
+    if (owned) {
+      ctx.save();
+      ctx.strokeStyle = f.primary;
+      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // Elite ship build progress arc
+    // Citadel deflector bubble, brightness follows remaining shield charge
+    if (p.type === "shield") {
+      const charge = owned ? p.shieldHp / Math.max(1, p.shieldMax) : 0.45;
+      const sr = r * 1.2 + 2;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = Math.min(1, 0.12 + charge * 0.6 + p.hitFlash * 0.4);
+      ctx.drawImage(ART.shieldTexture(), x - sr, y - sr, sr * 2, sr * 2);
+      ctx.restore();
+    }
+
+    orbit(true);
+    if (p.type === "shipyard") drawShipyardRing(p, true);
+    drawStations(p, r, true);
+    drawOrbiters(p, true);
+
+    // Targeting brackets
+    if (isSel || isHover) {
+      const br = r + 11 + (isSel ? Math.sin(gameTime * 5) * 1.2 : 0);
+      ctx.save();
+      ctx.strokeStyle = isSel ? GOLD : f.core;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = isSel ? 1 : 0.75;
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI * 0.25 + (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.arc(x, y, br, a - 0.3, a + 0.3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Nameplate under the globe: class insignia, garrison, tier chevrons, elite count, build progress
+  function drawNameplate(p) {
+    const f = FACTION[p.owner];
+    const isSel = selectedIds.has(p.id);
+    const edge = isSel ? GOLD : f.primary;
+    const elite = planetSpecialCount(p);
+    const count = String(Math.floor(p.ships));
+    const eliteText = elite > 0 ? `+${elite}` : "";
+    const h = 21;
+    const cut = 6;
+
+    ctx.save();
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.font = `700 15px ${UI_FONT}`;
+    const countW = ctx.measureText(count).width;
+    ctx.font = `700 11px ${UI_FONT}`;
+    const eliteW = eliteText ? ctx.measureText(eliteText).width + 6 : 0;
+    const w = 24 + countW + eliteW + 17;
+    const x0 = p.x - w / 2;
+    const y0 = p.y + Math.max(p.r + 10, p.r * 1.62 * ORBIT_FLAT + 6);
+
+    // Chamfered body
+    ctx.beginPath();
+    ctx.moveTo(x0 + cut, y0);
+    ctx.lineTo(x0 + w - cut, y0);
+    ctx.lineTo(x0 + w, y0 + cut);
+    ctx.lineTo(x0 + w, y0 + h - cut);
+    ctx.lineTo(x0 + w - cut, y0 + h);
+    ctx.lineTo(x0 + cut, y0 + h);
+    ctx.lineTo(x0, y0 + h - cut);
+    ctx.lineTo(x0, y0 + cut);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(3, 13, 22, 0.88)";
+    ctx.fill();
+    ctx.fillStyle = f.dim;
+    ctx.fill();
+    ctx.strokeStyle = edge;
+    ctx.globalAlpha = p.owner === "neutral" && !isSel ? 0.6 : 0.95;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Class insignia
+    ctx.save();
+    ctx.translate(x0 + 6, y0 + 4);
+    ctx.scale(13 / 24, 13 / 24);
+    ctx.fillStyle = PLANET_TYPES[p.type].accent || f.core;
+    ctx.fill(ART.iconPaths[p.type], "evenodd");
+    ctx.restore();
+
+    const ty = y0 + h / 2 + 1;
+    ctx.font = `700 15px ${UI_FONT}`;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(count, x0 + 23, ty);
+    if (eliteText) {
+      ctx.font = `700 11px ${UI_FONT}`;
+      ctx.fillStyle = GOLD;
+      ctx.fillText(eliteText, x0 + 23 + countW + 4, ty);
+    }
+
+    // Tier chevrons stacked at the right end
+    ctx.lineWidth = 1.7;
+    ctx.lineJoin = "miter";
+    for (let i = 0; i < 3; i++) {
+      const cy = y0 + h - 5 - i * 4.4;
+      ctx.strokeStyle = i < p.tier ? GOLD : "rgba(130, 172, 200, 0.25)";
+      ctx.beginPath();
+      ctx.moveTo(x0 + w - 13, cy);
+      ctx.lineTo(x0 + w - 9.5, cy - 2.8);
+      ctx.lineTo(x0 + w - 6, cy);
+      ctx.stroke();
+    }
+
+    // Elite ship build progress
     const sp = getSpecialProduction(p.type, p.tier);
     if (sp && p.owner !== "neutral" && (p.specials[sp.shipClass] || 0) < sp.cap) {
       const progress = Math.max(0, Math.min(1, 1 - p.specTimer / sp.interval));
-      ctx.save();
-      ctx.strokeStyle = SHIP_CLASSES[sp.shipClass].color || cfg.accent || f.primary;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(x, y, r - 5, -Math.PI * 0.5, -Math.PI * 0.5 + progress * Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Tier visual crown pips & extra halo rings for Tier II / Tier III
-    if (p.tier >= 2) {
-      ctx.save();
-      ctx.strokeStyle = p.tier === 3 ? "#ffb838" : f.primary;
-      ctx.lineWidth = p.tier === 3 ? 1.8 : 1.2;
-      ctx.globalAlpha = p.tier === 3 ? 0.65 : 0.4;
-      ctx.beginPath();
-      ctx.arc(x, y, r + 4, 0, Math.PI * 2);
-      ctx.stroke();
-      if (p.tier === 3) {
-        ctx.setLineDash([3, 5]);
-        ctx.beginPath();
-        ctx.arc(x, y, r + 13, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      // Tier pips at top rim
-      const pipCount = p.tier;
-      const spread = 0.24;
-      for (let i = 0; i < pipCount; i++) {
-        const a = -Math.PI * 0.5 + (i - (pipCount - 1) * 0.5) * spread;
-        const px = x + Math.cos(a) * (r + 5);
-        const py = y + Math.sin(a) * (r + 5);
-        ctx.fillStyle = p.tier === 3 ? "#ffd166" : "#ffffff";
-        ctx.globalAlpha = 0.95;
-        ctx.beginPath();
-        ctx.arc(px, py, p.tier === 3 ? 2.6 : 2.1, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    // Orbiting ships & trails
-    for (const o of p.orbiters) {
-      const sc = SHIP_CLASSES[o.shipClass] || SHIP_CLASSES.fighter;
-      const shipCol = sc.color || f.core;
-      if (o.trail.length > 1) {
-        ctx.save();
-        ctx.strokeStyle = sc.color || f.primary;
-        ctx.lineWidth = o.shipClass === "dreadnought" ? 2.2 : o.shipClass === "cruiser" ? 1.7 : 1.05;
-        ctx.globalAlpha = 0.34;
-        ctx.beginPath();
-        ctx.moveTo(o.trail[0].x, o.trail[0].y);
-        for (let i = 1; i < o.trail.length; i++) ctx.lineTo(o.trail[i].x, o.trail[i].y);
-        ctx.stroke();
-        ctx.restore();
-      }
-      const last = o.trail[o.trail.length - 1];
-      const prev = o.trail[Math.max(0, o.trail.length - 2)];
-      if (last && prev) {
-        const ang = Math.atan2(last.y - prev.y, last.x - prev.x);
-        drawShip(last.x, last.y, ang, sc.orbitSize, shipCol, o.shipClass, false, p.owner);
-      }
-    }
-
-    // Ship count numeral with dark holo backing pill for readability over realistic textures
-    const countText = String(Math.floor(p.ships));
-    ctx.save();
-    const fontSize = Math.round(Math.max(12, r * 0.42));
-    ctx.font = `800 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const tw = Math.max(22, ctx.measureText(countText).width + 10);
-    const th = fontSize + 5;
-    ctx.fillStyle = "rgba(3, 10, 20, 0.72)";
-    ctx.beginPath();
-    ctx.roundRect(x - tw * 0.5, y - th * 0.5, tw, th, 5);
-    ctx.fill();
-    ctx.strokeStyle = f.primary;
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(countText, x, y + 0.5);
-
-    // Compact elite ship badge below number
-    const specCount = planetSpecialCount(p);
-    if (specCount > 0) {
-      ctx.font = `800 10px "Segoe UI", system-ui, sans-serif`;
-      ctx.fillStyle = p.specials.dreadnought > 0 ? "#ffe08a" : "#e5c7ff";
-      ctx.fillText(`+${specCount}★`, x, y + r * 0.56);
+      ctx.fillStyle = "rgba(3, 13, 22, 0.88)";
+      ctx.fillRect(x0 + cut, y0 + h + 2, w - cut * 2, 3);
+      ctx.fillStyle = GOLD;
+      ctx.fillRect(x0 + cut, y0 + h + 2, (w - cut * 2) * progress, 3);
     }
     ctx.restore();
   }
@@ -1997,44 +1495,8 @@
   function drawShips() {
     for (const s of ships) {
       const sc = SHIP_CLASSES[s.shipClass] || SHIP_CLASSES.fighter;
-      const col =
-        s.shipClass === "dreadnought"
-          ? s.owner === "player"
-            ? "#e8fcff"
-            : "#ffe3e8"
-          : s.shipClass === "cruiser"
-            ? s.owner === "player"
-              ? "#c7f7ff"
-              : "#ffd1dc"
-            : s.shipClass === "bomber"
-              ? "#ffd166"
-              : s.shipClass === "interceptor"
-                ? s.owner === "player"
-                  ? "#9cf2ff"
-                  : "#ff8ba0"
-                : FACTION[s.owner].primary;
-
-      if (s.trail.length > 1) {
-        ctx.save();
-        ctx.strokeStyle = s.boosted ? "#70b8ff" : col;
-        ctx.lineWidth =
-          s.shipClass === "dreadnought"
-            ? 3.2
-            : s.shipClass === "cruiser"
-              ? 2.3
-              : s.boosted
-                ? 1.8
-                : 1.25;
-        ctx.globalAlpha = s.boosted ? 0.58 : 0.36;
-        ctx.beginPath();
-        ctx.moveTo(s.trail[0].x, s.trail[0].y);
-        for (let i = 1; i < s.trail.length; i++) ctx.lineTo(s.trail[i].x, s.trail[i].y);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      const ang = Math.atan2(s.vy, s.vx);
-      drawShip(s.x, s.y, ang, sc.size, col, s.shipClass, s.boosted, s.owner);
+      drawTrail(s.trail, FACTION[s.owner].wake, sc.wake * (s.boosted ? 1.5 : 1), s.boosted ? 0.85 : 0.6);
+      drawShip(s.x, s.y, Math.atan2(s.vy, s.vx), sc.size, s.shipClass, s.boosted, s.owner);
     }
   }
 
@@ -2090,7 +1552,7 @@
     }
 
     if (previewTotal > 0) {
-      ctx.font = `700 11px "Inter", system-ui, sans-serif`;
+      ctx.font = `700 13px ${UI_FONT}`;
       ctx.fillStyle = "#e8fbff";
       ctx.textAlign = "center";
       ctx.fillText(`${Math.round(sendRatio * 100)}% • ${previewTotal}`, tx, ty - 22);
@@ -2150,6 +1612,7 @@
     drawRelayAuras();
     for (const p of planets) drawPlanet(p);
     drawShips();
+    for (const p of planets) drawNameplate(p);
     drawFX();
     drawDragArrows();
     ctx.restore();
@@ -2174,22 +1637,22 @@
     const tCfg = TIER_CONFIG[p.tier];
     const color = cfg.accent || FACTION[p.owner].primary;
     const sp = getSpecialProduction(p.type, p.tier);
-    const eliteParts = [];
-    for (const k of SPECIAL_KEYS) {
-      if (p.specials[k] > 0) eliteParts.push(`${p.specials[k]} ${SHIP_CLASSES[k].label}`);
+    const row = (label, value) => `<div class="tip-row"><span>${label}</span><b>${value}</b></div>`;
+    let rows = row("Garrison", `${Math.floor(p.ships)} / ${p.maxShips}`);
+    if (p.type === "shield" && p.owner !== "neutral") {
+      rows += row("Shield", `${Math.round((p.shieldHp / Math.max(1, p.shieldMax)) * 100)}%`);
     }
+    if (sp) rows += row("Builds", SHIP_CLASSES[sp.shipClass].label);
+    for (const k of SPECIAL_KEYS) {
+      if (p.specials[k] > 0) rows += row(SHIP_CLASSES[k].label, `×${p.specials[k]}`);
+    }
+    tooltip.style.setProperty("--tip", FACTION[p.owner].primary);
     tooltip.innerHTML =
-      `<strong style="color:${color}">${cfg.label} • TIER ${tCfg.roman} (${tCfg.name})</strong>` +
-      `<span>${cfg.desc}</span><br>` +
-      `<span>Garrison: ${Math.floor(p.ships)} / ${p.maxShips}` +
-      (p.type === "shield" && p.owner !== "neutral"
-        ? ` • Shield ${Math.round((p.shieldHp / Math.max(1, p.shieldMax)) * 100)}%`
-        : "") +
-      `</span>` +
-      (sp ? `<br><span style="color:#ffd166">Builds: ${SHIP_CLASSES[sp.shipClass].label}</span>` : "") +
-      (eliteParts.length ? `<br><span>Orbiting: ${eliteParts.join(", ")}</span>` : "");
-    tooltip.style.left = `${Math.min(width - 230, pointer.x)}px`;
-    tooltip.style.top = `${Math.max(54, pointer.y - 10)}px`;
+      `<strong>${cfg.label}</strong>` +
+      `<em style="color:${color}">${FACTION[p.owner].name} • Tier ${tCfg.roman} ${tCfg.name}</em>` +
+      `<p>${cfg.desc}</p>${rows}`;
+    tooltip.style.left = `${Math.min(width - 270, pointer.x)}px`;
+    tooltip.style.top = `${Math.max(150, Math.min(height - 190, pointer.y - 10))}px`;
     tooltip.classList.remove("hidden");
   }
 

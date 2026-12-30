@@ -11,14 +11,13 @@
 
   <!-- Minimal Top HUD (visible during gameplay) -->
   <header id="hud" class="hud hidden">
-    <div class="hud-left">
+    <div class="hud-left frame">
       <div class="brand-mini">GALACTIC TAKEOVER</div>
-      <div id="sectorLabel" class="sector-pill">SECTOR I</div>
-      <div id="timerLabel" class="sector-pill timer-pill">00:00</div>
+      <div id="timerLabel" class="timer-pill">00:00</div>
     </div>
 
     <div class="hud-center">
-      <div class="power-bar-wrap" title="Ships & Planets">
+      <div class="power-bar-wrap frame gold" title="Ships & Planets">
         <span id="playerPlanets" class="planet-badge cyan" title="Your Planets">1P</span>
         <span id="playerCount" class="stat-num cyan">0</span>
         <div class="power-bar">
@@ -28,9 +27,10 @@
         <span id="enemyCount" class="stat-num crimson">0</span>
         <span id="enemyPlanets" class="planet-badge crimson" title="Enemy Planets">1P</span>
       </div>
+      <div id="sectorLabel" class="sector-tab">SECTOR I</div>
     </div>
 
-    <div class="hud-right">
+    <div class="hud-right frame">
       <button id="btnPause" class="text-btn" title="Pause / Resume (Space)">PAUSE</button>
       <button id="btnSpeed" class="text-btn" title="Game Speed (Tab)">1&times;</button>
       <button id="btnAudio" class="icon-btn" title="Toggle Sound (M)">
@@ -58,24 +58,25 @@
 
   <!-- Bottom Fleet Controls (visible during gameplay) -->
   <footer id="bottomBar" class="bottom-bar hidden">
-    <div class="bottom-left">
+    <div class="console frame">
+      <div id="selectionStatus" class="selection-status">Click or drag from a cyan planet to attack</div>
       <div class="send-ratio" role="group" aria-label="Fleet Dispatch Percentage">
-        <button class="ratio-btn" data-ratio="0.25">25%</button>
-        <button class="ratio-btn active" data-ratio="0.5">50%</button>
-        <button class="ratio-btn" data-ratio="0.75">75%</button>
-        <button class="ratio-btn" data-ratio="1">100%</button>
+        <button class="ratio-btn" data-ratio="0.25" data-key="1" style="--fill:25%">25%</button>
+        <button class="ratio-btn active" data-ratio="0.5" data-key="2" style="--fill:50%">50%</button>
+        <button class="ratio-btn" data-ratio="0.75" data-key="3" style="--fill:75%">75%</button>
+        <button class="ratio-btn" data-ratio="1" data-key="4" style="--fill:100%">100%</button>
       </div>
-      <button id="btnSelectAll" class="text-btn" title="Select All Your Planets (A)">SELECT ALL</button>
-      <button id="btnUpgrade" class="text-btn upgrade-btn hidden" title="Upgrade Selected Planet Tier (U)">UPGRADE</button>
+      <span class="console-divider"></span>
+      <button id="btnSelectAll" class="slot-btn" data-key="A" title="Select All Your Planets (A)">SELECT ALL</button>
+      <button id="btnUpgrade" class="slot-btn upgrade-btn" data-key="U" title="Upgrade Selected Planet Tier (U)" disabled>UPGRADE</button>
     </div>
 
-    <div id="selectionStatus" class="selection-status">Click or drag from a cyan planet to attack</div>
-
-    <div class="legend">
-      <span class="legend-item"><i class="dot shipyard"></i>Shipyard</span>
-      <span class="legend-item"><i class="dot shield"></i>Citadel</span>
-      <span class="legend-item"><i class="dot foundry"></i>Foundry</span>
-      <span class="legend-item"><i class="dot relay"></i>Relay</span>
+    <div class="legend frame">
+      <span class="legend-item"><i class="class-icon core" data-icon="core"></i>Core</span>
+      <span class="legend-item"><i class="class-icon shipyard" data-icon="shipyard"></i>Shipyard</span>
+      <span class="legend-item"><i class="class-icon shield" data-icon="shield"></i>Citadel</span>
+      <span class="legend-item"><i class="class-icon foundry" data-icon="foundry"></i>Foundry</span>
+      <span class="legend-item"><i class="class-icon relay" data-icon="relay"></i>Relay</span>
     </div>
   </footer>
 
@@ -84,7 +85,7 @@
 
   <!-- Title Overlay -->
   <section id="titleScreen" class="overlay">
-    <div class="title-card">
+    <div class="title-card frame">
       <div class="eyebrow">ORBITAL REAL-TIME STRATEGY</div>
       <h1 class="title">GALACTIC <span>//</span> TAKEOVER</h1>
       <p class="subtitle">
@@ -115,22 +116,22 @@
 
       <div class="class-cards">
         <div class="class-card">
-          <span class="dot shipyard"></span>
+          <i class="class-globe" data-planet="shipyard"></i>
           <strong>Shipyard</strong>
           <small>2&times; output &bull; T2 Bombers</small>
         </div>
         <div class="class-card">
-          <span class="dot shield"></span>
+          <i class="class-globe" data-planet="shield"></i>
           <strong>Citadel</strong>
           <small>Armor &bull; T2 Cruisers</small>
         </div>
         <div class="class-card">
-          <span class="dot foundry"></span>
+          <i class="class-globe" data-planet="foundry"></i>
           <strong>Foundry</strong>
           <small>Cruisers &bull; T3 Dreadnought</small>
         </div>
         <div class="class-card">
-          <span class="dot relay"></span>
+          <i class="class-globe" data-planet="relay"></i>
           <strong>Relay</strong>
           <small>+65% speed &bull; Interceptors</small>
         </div>
@@ -142,7 +143,7 @@
 
   <!-- Victory / Defeat Overlay -->
   <section id="endScreen" class="overlay hidden">
-    <div class="title-card end-card">
+    <div class="title-card end-card frame">
       <div id="endEyebrow" class="eyebrow">SECTOR SECURED</div>
       <h2 id="endTitle" class="title end-title">VICTORY</h2>
       <div class="stats-grid">
@@ -169,6 +170,7 @@
 
   <script src="audio.js"></script>
   <script src="maps.js"></script>
+  <script src="art.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
